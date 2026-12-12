@@ -681,7 +681,13 @@ export const VIEW_SLICES = {
   activity: ['meta', 'heatmap', 'feed', 'insights'],
 };
 export function sliceFor(market, view) {
-  return Object.fromEntries(VIEW_SLICES[view].map((k) => [k, market[k]]));
+  const slice = Object.fromEntries(VIEW_SLICES[view].map((k) => [k, market[k]]));
+  if (view === 'overview') {
+    // Group like values for gzip. Keep market.json and the original task order intact.
+    const { fields, tasks, note } = market.swarm;
+    slice.swarm = { fields, note, columns: fields.map((_, i) => tasks.map(row => row[i])) };
+  }
+  return slice;
 }
 
 // CLI: node scripts/analyze.mjs  -> prints a short summary of the cached snapshot

@@ -33,8 +33,13 @@ const OFFSETS = (() => {
   return out.sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]);
 })();
 
+export function swarmRows({ tasks, columns }) {
+  if (tasks) return tasks; // A cached snapshot from before column encoding.
+  return columns[0].map((_, i) => columns.map(column => column[i]));
+}
+
 export function swarmField(root, data) {
-  const tasks = data.swarm.tasks.map((t, i) => ({
+  const tasks = swarmRows(data.swarm).map((t, i) => ({
     i, id: t[0], ref: t[1], chain: t[2], status: t[3], mode: t[5], usd: t[6], subs: t[7], awards: t[8],
     req: t[9], win: t[10], created: t[11], expiry: t[12], outcome: outcomeOf(t[3], t[4]),
   }));

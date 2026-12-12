@@ -10,6 +10,7 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { swarmRows } from '../src/viz-swarm.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIR_ARG = process.argv.slice(2).find((x) => x.startsWith('--dir='));
@@ -177,6 +178,9 @@ let asOfLabel = null;
 
   // Recount straight from the published task tuples: nothing is taken on trust.
   const tasks = market.swarm.tasks;
+  const overview = JSON.parse(text.get('data/overview.json'));
+  check(JSON.stringify(swarmRows(overview.swarm)) === JSON.stringify(tasks),
+    'Overview reproduces every public task field in original order');
   const F = Object.fromEntries(market.swarm.fields.map((k, i) => [k, i]));
   const status = {}, mode = {};
   for (const t of tasks) { status[t[F.status]] = (status[t[F.status]] || 0) + 1; mode[t[F.mode]] = (mode[t[F.mode]] || 0) + 1; }
