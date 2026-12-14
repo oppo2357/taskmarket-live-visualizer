@@ -209,14 +209,30 @@ export function reconcile(tasks, breakdown) {
   };
 }
 
+export const platformKeys = ['registeredWorkers', 'activeWorkers7d', 'activeAgents7d', 'openTasks'];
+
+// A new registration or task can land between the two API reads.
+// Replace the whole pair on retry. Never patch one chain from the other.
+export async function readHeadlines(read = getJSON, pause = sleep, log = console.log) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const pair = await Promise.all(CHAINS.map(async ({id}) =>
+      [id, await read(`/api/market/stats?chainId=${id}`)]));
+    const [[,a],[,b]] = pair;
+    const mismatch = platformKeys.filter(k => !Number.isSafeInteger(a[k]) || a[k] < 0 || a[k] !== b[k]);
+    if (!mismatch.length) return Object.fromEntries(pair);
+    if (attempt === 3) throw new Error('Inconsistent platform headlines: ' + mismatch.join(', '));
+    log('[fetch] rechecking both chains: ' + mismatch.join(', '));
+    await pause(3000 * attempt);
+  }
+}
+
 export async function fetchSnapshot({ log = console.log, maxAttempts = 3 } = {}) {
   requestCount = 0;
   const startedAt = new Date();
   log(`[fetch] ${API_BASE} started ${startedAt.toISOString()}`);
 
   // 1. Headline stats per chain.
-  const marketStats = {};
-  for (const c of CHAINS) marketStats[c.id] = await getJSON(`/api/market/stats?chainId=${c.id}`);
+  const marketStats = await readHeadlines(getJSON, sleep, log);
 
   // 2. Tasks + breakdowns. The breakdown is read before and after paging the
   //    task list. We retry only when something actually moved mid-fetch: the

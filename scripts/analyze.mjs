@@ -9,7 +9,7 @@
 // by 1e6 on the way out, so totals reconcile to the cent.
 //
 // Wallets are only ever shown as truncated hex (0xeecd…a5e2). No names.
-import { reconcile } from './fetch-data.mjs';
+import { reconcile, platformKeys } from './fetch-data.mjs';
 
 export const SCOPES = [
   { key: 'all', label: 'All', chainId: null },
@@ -77,7 +77,6 @@ const fmtDuration = (hours) => {
 // ---------- sections ----------
 function buildHeadlines(snap) {
   const [a, b] = snap.chains.map((c) => snap.marketStats[c.id]);
-  const platformKeys = ['registeredWorkers', 'activeWorkers7d', 'activeAgents7d', 'openTasks'];
   const chainKeys = ['paidWorkers', 'activeWallets'];
   const platform = {}, identical = {};
   for (const k of platformKeys) { platform[k] = a[k]; identical[k] = a[k] === b[k]; }
