@@ -108,7 +108,26 @@ const copyFiles = [...htmlFiles, ...jsFiles, ...jsonFiles];
 // ---------- 3. no wallet connection, analytics or tracking ----------
 {
   const hits = [];
-  for (const f of copyFiles) { const lower = text.get(f).toLowerCase(); for (const w of TRACKERS) if (lower.includes(w.toLowerCase())) hits.push(`${f}: "${w}"`); }
+  for (const f of copyFiles) {
+    let content = text.get(f);
+    // Random base64 can spell "gtag". Scan canonical IDs in hex only after
+    // independently matching the complete byte stream to the public rows.
+    if (f === 'data/overview.json') {
+      const packed = JSON.parse(content).swarm?.idsBase64;
+      if (packed) {
+        const ids = JSON.parse(text.get('data/market.json')).swarm.tasks.map(row => row[0]);
+        const hex = ids.map(id => id.slice(2)).join('');
+        if (!ids.every(id => /^0x[0-9a-f]{64}$/.test(id)) || Buffer.from(hex, 'hex').toString('base64') !== packed) {
+          hits.push(f + ': noncanonical packed IDs');
+        } else {
+          content = content.replace(/("idsBase64"\s*:\s*")([A-Za-z0-9+/=]+)"/, (match, prefix, data) =>
+            data === packed ? prefix + hex + '"' : match);
+        }
+      }
+    }
+    const lower = content.toLowerCase();
+    for (const w of TRACKERS) if (lower.includes(w.toLowerCase())) hits.push(`${f}: "${w}"`);
+  }
   check(!hits.length, '3. No wallet-connect, analytics, tracking, cookie or display-name strings', hits.join(', '));
   const names = [];
   for (const f of jsonFiles) if (/"(description|title|taskTitle|tags|displayName|agentId)"\s*:/i.test(text.get(f))) names.push(f);
