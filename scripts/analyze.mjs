@@ -684,7 +684,24 @@ export function sliceFor(market, view) {
   if (view === 'overview') {
     // Group like values for gzip. Keep market.json and the original task order intact.
     const { fields, tasks, note } = market.swarm;
-    slice.swarm = { fields, note, columns: fields.map((_, i) => tasks.map(row => row[i])) };
+    const columns = fields.map((_, i) => tasks.map(row => row[i]));
+    slice.swarm = { fields, note, columns };
+    // Random 32-byte IDs dominate the wire size. Pack them as one binary
+    // stream without per-row padding. Preserve unfamiliar ID formats verbatim.
+    if (tasks.length && fields[0] === 'id' && columns[0].every(id => /^0x[0-9a-f]{64}$/.test(id))) {
+      slice.swarm.idsBase64 = Buffer.from(columns[0].map(id => id.slice(2)).join(''), 'hex').toString('base64');
+      columns[0] = null;
+    }
+    // Adjacent timestamps are usually seconds apart. Expiries can go backwards.
+    const deltas = [];
+    for (const name of ['createdAt', 'expiryTime']) {
+      const index = fields.indexOf(name);
+      const times = columns[index];
+      if (!times?.length || !times.every(t => Number.isSafeInteger(t) && t >= 0)) continue;
+      columns[index] = times.map((t, i) => i ? t - times[i - 1] : t);
+      deltas.push(index);
+    }
+    if (deltas.length) slice.swarm.deltaColumns = deltas;
   }
   return slice;
 }

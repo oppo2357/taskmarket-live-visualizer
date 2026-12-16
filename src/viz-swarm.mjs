@@ -33,8 +33,24 @@ const OFFSETS = (() => {
   return out.sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]);
 })();
 
-export function swarmRows({ tasks, columns }) {
+export function swarmRows({ tasks, columns, idsBase64, deltaColumns = [] }) {
   if (tasks) return tasks; // A cached snapshot from before column encoding.
+  columns = columns.slice();
+  for (const index of deltaColumns) {
+    let time = 0;
+    columns[index] = columns[index].map(delta => (time += delta));
+  }
+  if (idsBase64 !== undefined) {
+    const bytes = atob(idsBase64);
+    if (bytes.length !== columns[1].length * 32) throw new Error('Incomplete task ID column');
+    const hex = Array.from({length: 256}, (_, i) => i.toString(16).padStart(2, '0'));
+    const ids = columns[1].map((_, i) => {
+      let id = '0x';
+      for (let j = i * 32; j < (i + 1) * 32; j++) id += hex[bytes.charCodeAt(j)];
+      return id;
+    });
+    columns[0] = ids;
+  }
   return columns[0].map((_, i) => columns.map(column => column[i]));
 }
 
