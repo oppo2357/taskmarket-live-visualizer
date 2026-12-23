@@ -182,3 +182,11 @@ One runtime dependency: `@resvg/resvg-js`, used at build time to draw the share 
 ## Licence
 
 Code: MIT, see `LICENSE`. The Taskmarket mark and lockup belong to Taskmarket and are used under its bounty brand kit. Instrument Serif, Inter Tight and Departure Mono are under the SIL Open Font License 1.1; the licence texts are in `assets/brand/`.
+
+### Rebuild the numeric display font
+
+The full Departure Mono source remains in the brand kit. The served WOFF2 keeps Latin text, numerals, punctuation, math symbols and arrows. When adding a new script or symbol, check the source character map and extend the ranges before rebuilding. From the repository root with FontTools and Brotli installed:
+
+```sh
+python -m fontTools.subset assets/brand/DepartureMono-Regular.woff2 --unicodes="U+0020-00FF,U+2000-206F,U+20AC,U+2190-21FF,U+2200-22FF,U+25A0-25FF,U+2713,U+2717,U+FEFF,U+FFFD" --flavor=woff2 --output-file=assets/fonts/DepartureMono-Regular.woff2
+```
