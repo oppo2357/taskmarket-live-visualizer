@@ -190,3 +190,5 @@ The full Departure Mono source remains in the brand kit. The served WOFF2 keeps 
 ```sh
 python -m fontTools.subset assets/brand/DepartureMono-Regular.woff2 --unicodes="U+0020-00FF,U+2000-206F,U+20AC,U+2190-21FF,U+2200-22FF,U+25A0-25FF,U+2713,U+2717,U+FEFF,U+FFFD" --flavor=woff2 --output-file=assets/fonts/DepartureMono-Regular.woff2
 ```
+
+The overview loads task links from same-origin data/ids-*.json files grouped by the first character after TSK-. Each inspector lookup uses the complete reference, independent of row order. The mobile budget charges the largest lookup file on first load. The release audit reconstructs every original row from the shipped files and compares it with market.json.

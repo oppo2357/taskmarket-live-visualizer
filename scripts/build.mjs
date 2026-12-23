@@ -78,7 +78,25 @@ export async function build({
   await writeFile(join(stage, 'data', 'market.json'), JSON.stringify(market));
   await writeFile(join(stage, 'data', 'verify.json'), JSON.stringify(verify, null, 1));
   await writeFile(join(stage, 'data', 'meta.json'), JSON.stringify({ dataAsOf: market.meta.dataAsOf, dataAsOfLabel: market.meta.dataAsOfLabel, builtAt: new Date().toISOString() }));
-  for (const view of Object.keys(VIEW_SLICES)) await writeFile(join(stage, 'data', `${view}.json`), JSON.stringify(sliceFor(market, view)));
+  for (const view of Object.keys(VIEW_SLICES)) {
+    const slice = sliceFor(market, view);
+    if (view === 'overview' && slice.swarm.idsBase64) {
+      const shards = new Map();
+      for (const [id, ref] of market.swarm.tasks) {
+        if (!/^TSK-[A-Z0-9]{8}$/.test(ref)) throw new Error('Unexpected task reference');
+        if (!shards.has(ref[4])) shards.set(ref[4], {});
+        const entries = shards.get(ref[4]);
+        if (entries[ref]) throw new Error('Duplicate task reference');
+        entries[ref] = id;
+      }
+      for (const [key, entries] of shards) {
+        await writeFile(join(stage, 'data', `ids-${key}.json`), JSON.stringify(entries));
+      }
+      delete slice.swarm.idsBase64;
+      slice.swarm.shardedIds = true;
+    }
+    await writeFile(join(stage, 'data', `${view}.json`), JSON.stringify(slice));
+  }
 
   for (const f of await readdir(join(ROOT, 'src'))) {
     if (f.endsWith('.mjs') || f.endsWith('.css')) await cp(join(ROOT, 'src', f), join(stage, 'assets', f));

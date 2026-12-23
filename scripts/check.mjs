@@ -198,7 +198,14 @@ let asOfLabel = null;
   // Recount straight from the published task tuples: nothing is taken on trust.
   const tasks = market.swarm.tasks;
   const overview = JSON.parse(text.get('data/overview.json'));
-  check(JSON.stringify(swarmRows(overview.swarm)) === JSON.stringify(tasks),
+  const ids = {};
+  for (const [id, ref] of tasks) {
+    if (!overview.swarm.shardedIds) break;
+    const path = `data/ids-${ref[4]}.json`;
+    if (!ids[ref]) Object.assign(ids, JSON.parse(text.get(path)));
+    if (ids[ref] !== id) throw new Error('Mismatched task ID: ' + ref);
+  }
+  check(JSON.stringify(swarmRows(overview.swarm, ids)) === JSON.stringify(tasks),
     'Overview reproduces every public task field in original order');
   const F = Object.fromEntries(market.swarm.fields.map((k, i) => [k, i]));
   const status = {}, mode = {};
@@ -271,6 +278,10 @@ let asOfLabel = null;
     const html = text.get(r.file);
     const mods = [...html.matchAll(/modulepreload" href="[^"]*assets\/(viz-[a-z]+\.mjs)"/g)].map((m) => m[1]).filter((m) => m !== 'viz-core.mjs');
     let total = shared + (await gz(r.file)) + (await gz(`data/${r.key}.json`));
+    if (r.key === 'overview') {
+      const shards = files.filter(f => /^data\/ids-[A-Z0-9]\.json$/.test(f));
+      total += Math.max(0, ...await Promise.all(shards.map(gz)));
+    }
     for (const m of mods) total += await gz(`assets/${m}`);
     sizes.push(`${r.key} ${(total / 1024).toFixed(0)} KB`);
     if (total / 1024 > MAX_ROUTE_GZIP_KB) heavy.push(`${r.key} ${(total / 1024).toFixed(0)} KB`);

@@ -33,9 +33,10 @@ const OFFSETS = (() => {
   return out.sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]);
 })();
 
-export function swarmRows({ tasks, columns, idsBase64, deltaColumns = [] }) {
+export function swarmRows({ tasks, columns, idsBase64, shardedIds, deltaColumns = [] }, ids = {}) {
   if (tasks) return tasks; // A cached snapshot from before column encoding.
   columns = columns.slice();
+  if (shardedIds) columns[0] = columns[1].map(ref => ids[ref] ?? null);
   for (const index of deltaColumns) {
     let time = 0;
     columns[index] = columns[index].map(delta => (time += delta));
@@ -89,6 +90,37 @@ export function swarmField(root, data) {
     );
   };
 
+  // Index by stable reference so an older open tab survives a new deployment.
+  const shards = new Map();
+  let timer;
+  function taskLink(t) {
+    clearTimeout(timer);
+    const link = h('a', { class: 'btn', target: '_blank', rel: 'noopener', text: 'Open on taskmarket.dev' });
+    if (t.id) {
+      link.href = `https://taskmarket.dev/tasks/${t.id}`;
+      return link;
+    }
+    const key = t.ref[4];
+    const load = async () => {
+      link.textContent = 'Loading task link…';
+      try {
+        if (!shards.has(key)) shards.set(key, fetch(new URL(`../data/ids-${key}.json`, import.meta.url),
+          { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(); return r.json(); }));
+        const id = (await shards.get(key))[t.ref];
+        if (!/^0x[0-9a-f]{64}$/.test(id)) throw new Error();
+        link.href = `https://taskmarket.dev/tasks/${id}`;
+        link.textContent = 'Open on taskmarket.dev';
+      } catch {
+        shards.delete(key);
+        link.textContent = 'Retry task link';
+        link.href = '#';
+        link.addEventListener('click', e => { e.preventDefault(); link.removeAttribute('href'); load(); }, { once: true });
+      }
+    };
+    if (hovered && !shards.has(key)) timer = setTimeout(load, 120);
+    else load();
+    return link;
+  }
   // ----- inspector -----
   function renderInspector() {
     const t = hovered || pinned;
@@ -112,7 +144,7 @@ export function swarmField(root, data) {
         h('span', { class: 'chip' }, h('i', { class: `sw ${t.outcome}` }), h('span', { text: OUTCOME_TEXT[t.outcome] })),
         h('span', { class: 'chip', text: `${CHAIN_NAME[t.chain] || t.chain} · ${t.status}` })),
       h('dl', { class: 'kv' }, rows.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])),
-      h('a', { class: 'btn', href: `https://taskmarket.dev/tasks/${t.id}`, target: '_blank', rel: 'noopener', text: 'Open on taskmarket.dev' }),
+      taskLink(t),
       h('div', { class: 'step' },
         h('button', { class: 'pill', type: 'button', text: 'Previous', onclick: () => step(-1) }),
         h('button', { class: 'pill', type: 'button', text: 'Next', onclick: () => step(1) })),
@@ -138,7 +170,7 @@ export function swarmField(root, data) {
 
     const taken = new Uint8Array(cols * rows);
     const place = new Array(tasks.length);
-    const ordered = [...tasks].sort((a, b) => PLACE_ORDER.indexOf(a.outcome) - PLACE_ORDER.indexOf(b.outcome) || b.subs - a.subs || b.usd - a.usd || (a.id < b.id ? -1 : 1));
+    const ordered = [...tasks].sort((a, b) => PLACE_ORDER.indexOf(a.outcome) - PLACE_ORDER.indexOf(b.outcome) || b.subs - a.subs || b.usd - a.usd || (a.ref < b.ref ? -1 : 1));
     for (const t of ordered) {
       const cx = Math.round(xCol(t.subs)), cy = Math.round(yRow(t.usd));
       const lo = t.subs <= 0 ? 0 : zeroCols + gapCols, hi = t.subs <= 0 ? zeroCols - 1 : cols - 1;

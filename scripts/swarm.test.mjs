@@ -8,6 +8,15 @@ function encode(tasks) {
   return JSON.parse(JSON.stringify(sliceFor({swarm}, 'overview').swarm));
 }
 
+test('deferred IDs bind by reference even after the list order changes', () => {
+  const a = '0x'+'12'.repeat(32), b = '0x'+'34'.repeat(32);
+  const wire = {shardedIds:true, columns:[null, ['TSK-22222222','TSK-11111111'], [5,7]]};
+  assert.deepEqual(swarmRows(wire).map(row => row[0]), [null,null]);
+  assert.deepEqual(swarmRows(wire, {'TSK-11111111':a,'TSK-22222222':b}),
+    [[b,'TSK-22222222',5],[a,'TSK-11111111',7]]);
+  assert.equal(wire.columns[0], null);
+});
+
 test('IDs retain every byte, leading zeros, order and all base64 padding variants', () => {
   const rows = Array.from({length:9}, (_,i) => [
     '0x'+Buffer.from(Array.from({length:32},(_,j)=>32*i+j)).toString('hex'), 'T'+i, i%2 ? 'open':null
